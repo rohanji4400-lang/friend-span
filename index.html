@@ -39,6 +39,15 @@ button{background:#5b3df5;color:#fff;border:0}
   <input id="selfies" type="file" accept="image/*" multiple>
 </section>
 
+<section id="admin" class="card" hidden>
+  <h3>Admin Dashboard</h3>
+  <p>Group code: <b id="curCode"></b></p>
+  <input id="newCode" placeholder="Naya group code">
+  <button id="setCode">Code badlo</button>
+  <p id="count"></p>
+  <div id="people"></div>
+</section>
+
 <section id="home" hidden>
   <button id="auto"></button>
   <div id="names" class="card"></div>
@@ -96,11 +105,36 @@ async function start() {
   await route();
 }
 
+async function admin() {
+  const { data } = await db.rpc('admin_info'); // admin na ho to null
+  $('admin').hidden = !data;
+  if (!data) return;
+  $('curCode').textContent = data.code;
+  $('count').textContent = 'Members: ' + data.members.length + ' / 8';
+  $('people').replaceChildren();
+  for (const m of data.members) {
+    const row = document.createElement('div'), t = document.createElement('p');
+    t.textContent = m.name + ' (' + m.email + ') · selfie ' + (m.selfie ? 'ho gayi' : 'baaki');
+    row.append(t);
+    if (m.id !== me) {
+      const b = document.createElement('button'); b.textContent = m.name + ' ko hatao';
+      b.onclick = run(async () => {
+        if (!confirm(m.name + ' ko group se hatana hai?')) return;
+        await check(db.rpc('admin_remove', { member: m.id }));
+        await route();
+      });
+      row.append(b);
+    }
+    $('people').append(row);
+  }
+}
+
 async function route() {
   say('');
   const { data: { session } } = await db.auth.getSession();
   if (!session) return show('login');
   me = session.user.id;
+  await admin();
   members = await check(db.from('members').select());
   const mine = members.find(m => m.id === me);
   if (!mine) return show('join');
@@ -217,6 +251,12 @@ $('up').onclick = run(async () => {
 });
 $('joinBtn').onclick = run(async () => { await check(db.rpc('join_group', { group_code: $('code').value.trim(), my_name: $('name').value.trim() || 'Dost' })); await route(); });
 $('reload').onclick = run(route);
+$('setCode').onclick = run(async () => {
+  await check(db.rpc('admin_set_code', { new_code: $('newCode').value }));
+  $('newCode').value = '';
+  await admin();
+  say('Code badal gaya');
+});
 $('auto').onclick = () => {
   auto = !auto;
   try { localStorage.setItem('auto', auto ? 'on' : 'off'); } catch (e) {}
