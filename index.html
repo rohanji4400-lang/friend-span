@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Friend Span</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0 auto;max-width:480px;padding:16px;background:#f6f5ff;color:#1c1b29}
+h1{color:#5b3df5}
+input,button{box-sizing:border-box;width:100%;font-size:16px;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #ccc}
+button{background:#5b3df5;color:#fff;border:0}
+#names input{width:auto;margin-right:8px}
+#names label{display:block;padding:6px}
+.card{background:#fff;border-radius:12px;padding:10px;margin:10px 0}
+.card img{width:100%;border-radius:8px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>Friend Span</h1>
+<p id="msg">Load ho raha hai...</p>
+
+<section id="login" hidden>
+  <input id="email" type="email" placeholder="Email">
+  <input id="pass" type="password" placeholder="Password (kam se kam 6)">
+  <button id="in">Login</button>
+  <button id="up">Naya account</button>
+</section>
+
+<section id="join" hidden>
+  <input id="name" placeholder="Aapka naam">
+  <input id="code" placeholder="Group code">
+  <button id="joinBtn">Group join karo</button>
+</section>
+
+<section id="face" hidden>
+  <p>Apni 3 saaf selfie chuno. Aapka face data group ke members ke phone par match karne ke liye use hoga.</p>
+  <input id="selfies" type="file" accept="image/*" multiple>
+</section>
+
+<section id="home" hidden>
+  <button id="auto"></button>
+  <div id="names" class="card"></div>
+  <p id="hint"></p>
+  <input id="pick" type="file" accept="image/*,video/*" multiple>
+  <button id="reload">Refresh</button>
+  <div id="list"></div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js"></script>
+<script>
+window.addEventListener('unhandledrejection', e => alert('Error: ' + (e.reason?.message || e.reason)));
+window.addEventListener('error', e => e.message && alert('Error: ' + e.message));
+// ===== Yahan apni Supabase ki 2 values daalo (anon / publishable key hi, service_role KABHI nahi) =====
+const URL_ = 'https://uzxkcrnvgqqpjjenzggs.supabase.co';
+const KEY = 'sb_publishable_OEc2IKuAWSXxRODH1LNsaA_RUBM8QP2';
+// =====================================================================================================
+
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t;
+const show = id => ['login','join','face','home'].forEach(s => $(s).hidden = s !== id);
+let db, me, members = [];
+let auto = true;
+try { auto = localStorage.getItem('auto') !== 'off'; } catch (e) {}
+
+function drawMode() {
+  $('auto').textContent = 'Automatic send: ' + (auto ? 'ON' : 'OFF');
+  $('auto').style.background = auto ? '#178a4c' : '#777';
+  $('hint').textContent = auto ? 'Photo/video chuno. Chehra pehchan kar apne aap bhej di jayegi.'
+    : 'Pehle upar naam tick karo, phir photo/video chuno.';
+  $('names').hidden = auto;
+}
+
+function drawNames() {
+  $('names').replaceChildren();
+  for (const m of members.filter(m => m.id !== me)) {
+    const label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.value = m.id;
+    label.append(box, m.name); $('names').append(label);
+  }
+}
+
+async function check(p) { const r = await p; if (r.error) throw r.error; return r.data; }
+const run = fn => async () => { try { await fn(); } catch (e) { say('Error: ' + e.message); alert('Error: ' + e.message); } };
+
+async function start() {
+  db = supabase.createClient(URL_, KEY);
+  // WebGL na chale to CPU par scan karo (dheema, par chalta hai)
+  if (!(await faceapi.tf.setBackend('webgl'))) await faceapi.tf.setBackend('cpu');
+  await faceapi.tf.ready();
+  const M = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model';
+  await Promise.all([faceapi.nets.ssdMobilenetv1, faceapi.nets.faceLandmark68Net, faceapi.nets.faceRecognitionNet]
+    .map(n => n.loadFromUri(M)));
+  await route();
+}
+
+async function route() {
+  say('');
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return show('login');
+  me = session.user.id;
+  members = await check(db.from('members').select());
+  const mine = members.find(m => m.id === me);
+  if (!mine) return show('join');
+  if (!mine.faces.length) return show('face');
+  show('home');
+  drawMode();
+  drawNames();
+  await cleanup();
+  await list();
+}
+
+function canvasFrom(source, w, h, max) {
+  const s = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+  return c;
+}
+
+const wait = (el, ev) => new Promise((ok, no) => {
+  el.addEventListener(ev, ok, { once: true });
+  el.addEventListener('error', () => no(new Error('File khul nahi payi')), { once: true });
+});
+
+// photo = 1 frame, video = 8 frames. Original file ko chhua nahi jata.
+async function frames(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    if (!file.type.startsWith('video/')) {
+      const img = new Image(); const p = wait(img, 'load'); img.src = url; await p;
+      return [canvasFrom(img, img.naturalWidth, img.naturalHeight, 1600)];
+    }
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    const p = wait(v, 'loadeddata'); v.src = url; v.load(); await p;
+    const out = [];
+    for (let i = 0; i < 8; i++) {
+      const s = wait(v, 'seeked'); v.currentTime = v.duration * (i + 0.5) / 8; await s;
+      out.push(canvasFrom(v, v.videoWidth, v.videoHeight, 1280));
+    }
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+const scan = c => faceapi.detectAllFaces(c).withFaceLandmarks().withFaceDescriptors();
+
+// har chehre ko sabse milte-julte member se jodo; door ho to kisi se nahi
+function match(descriptor) {
+  let best = null, dist = 0.5;
+  for (const m of members) for (const f of m.faces) {
+    const d = faceapi.euclideanDistance(descriptor, f);
+    if (d < dist) { dist = d; best = m.id; }
+  }
+  return best;
+}
+
+async function send(file, useFace, chosen) {
+  if (file.size > 50 * 1024 * 1024) throw new Error(file.name + ' 50 MB se badi hai');
+  say((useFace ? 'Chehra scan: ' : 'Taiyari: ') + file.name);
+  const fr = await frames(file);
+  const found = new Set(useFace ? [] : chosen);
+  if (useFace) for (const c of fr) for (const face of await scan(c)) { const id = match(face.descriptor); if (id) found.add(id); }
+  found.delete(me);
+  say('Bhej rahe hain: ' + file.name);
+  const base = me + '/' + crypto.randomUUID();
+  const ext = (file.name.split('.').pop() || 'bin').replace(/[^a-z0-9]/gi, '');
+  const path = base + '.' + ext, thumb = base + '_t.jpg';
+  const small = canvasFrom(fr[0], fr[0].width, fr[0].height, 400);
+  const blob = await new Promise(r => small.toBlob(r, 'image/jpeg', 0.7));
+  const store = db.storage.from('photos');
+  await check(store.upload(path, file));
+  await check(store.upload(thumb, blob));
+  await check(db.from('files').insert({ path, thumb, name: file.name, recipients: [...found] }));
+  const names = members.filter(m => found.has(m.id)).map(m => m.name);
+  return file.name + ': ' + (names.length ? names.join(', ') + ' ko gayi' : (useFace ? 'koi dost nahi pehchana' : 'koi naam tick nahi tha') + ', sirf aapke paas');
+}
+
+async function list() {
+  const rows = await check(db.from('files').select().order('created_at', { ascending: false }).limit(50));
+  const store = db.storage.from('photos');
+  $('list').replaceChildren();
+  for (const f of rows) {
+    const card = document.createElement('div'); card.className = 'card';
+    const img = document.createElement('img');
+    const t = await store.createSignedUrl(f.thumb, 3600);
+    if (t.data) img.src = t.data.signedUrl;
+    const who = document.createElement('p');
+    who.textContent = (members.find(m => m.id === f.sender)?.name || '?') + ' · ' + f.name;
+    const b = document.createElement('button'); b.textContent = 'Original download';
+    b.onclick = run(async () => {
+      const d = await check(store.createSignedUrl(f.path, 60, { download: f.name }));
+      location.href = d.signedUrl;
+    });
+    card.append(img, who, b); $('list').append(card);
+  }
+}
+
+// apni 7 din purani files hatao (jagah bachane ke liye)
+async function cleanup() {
+  const limit = new Date(Date.now() - 7 * 864e5).toISOString();
+  const old = await check(db.from('files').select().eq('sender', me).lt('created_at', limit));
+  for (const f of old) {
+    await check(db.storage.from('photos').remove([f.path, f.thumb]));
+    await check(db.from('files').delete().eq('id', f.id));
+  }
+}
+
+$('in').onclick = run(async () => { say('Login ho raha hai...'); await check(db.auth.signInWithPassword({ email: $('email').value, password: $('pass').value })); await route(); });
+$('up').onclick = run(async () => {
+  say('Account ban raha hai...');
+  const d = await check(db.auth.signUp({ email: $('email').value.trim(), password: $('pass').value }));
+  await route();
+  if (!d.session) say('Account nahi khula. Supabase mein "Confirm email" OFF karo, phir naye email se try karo.');
+});
+$('joinBtn').onclick = run(async () => { await check(db.rpc('join_group', { group_code: $('code').value.trim(), my_name: $('name').value.trim() || 'Dost' })); await route(); });
+$('reload').onclick = run(route);
+$('auto').onclick = () => {
+  auto = !auto;
+  try { localStorage.setItem('auto', auto ? 'on' : 'off'); } catch (e) {}
+  drawMode();
+};
+$('selfies').onchange = run(async () => {
+  const faces = [];
+  for (const file of $('selfies').files) {
+    say('Selfie scan ho rahi hai...');
+    const r = await scan((await frames(file))[0]);
+    if (r.length === 1) faces.push(Array.from(r[0].descriptor));
+  }
+  $('selfies').value = '';
+  if (faces.length < 2) throw new Error('Kam se kam 2 selfie chahiye jisme sirf aapka chehra saaf dikhe');
+  await check(db.from('members').update({ faces }).eq('id', me));
+  await route();
+});
+$('pick').onchange = run(async () => {
+  const done = [];
+  // bhejna shuru hote waqt jo setting hai wahi sab files par lagegi
+  const useFace = auto;
+  const chosen = [...$('names').querySelectorAll('input:checked')].map(b => b.value);
+  members = await check(db.from('members').select());
+  for (const file of $('pick').files) {
+    try { done.push(await send(file, useFace, chosen)); } catch (e) { done.push(file.name + ': ' + e.message); }
+  }
+  $('pick').value = '';
+  await list();
+  say(done.join(' | '));
+});
+
+run(start)();
+</script>
+</body>
+</html>
