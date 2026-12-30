@@ -2,60 +2,134 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d4ed8">
 <title>Friend Span</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:0 auto;max-width:480px;padding:16px;background:#f6f5ff;color:#1c1b29}
-h1{color:#5b3df5}
-input,button{box-sizing:border-box;width:100%;font-size:16px;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #ccc}
-button{background:#5b3df5;color:#fff;border:0}
-#names input{width:auto;margin-right:8px}
-#names label{display:block;padding:6px}
-.card{background:#fff;border-radius:12px;padding:10px;margin:10px 0}
-.card img{width:100%;border-radius:8px}
-[hidden]{display:none}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#e9e8f2;color:#1b1a2b}
+#app{max-width:520px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#f4f3fb}
+header{background:linear-gradient(135deg,#3b2fb5,#6a4df5);color:#fff;padding:14px 16px;font-size:20px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+main{flex:1;overflow-y:auto;padding:14px}
+input,button{font:inherit;border-radius:12px}
+input:not([type=checkbox]){width:100%;padding:13px;margin:6px 0;border:1px solid #d6d3ea;background:#fff}
+button{border:0;background:#4f3fd8;color:#fff;padding:13px;width:100%;margin:6px 0;font-weight:600;cursor:pointer}
+button.alt{background:#fff;color:#4f3fd8;border:1px solid #4f3fd8}
+button.small{width:auto;padding:7px 12px;margin:0;font-size:13px}
+button.red{background:#fdeaea;color:#b42318}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px #0000001a}
+.card h2,.card h3{margin:0 0 8px}
+.muted{color:#6c6a80;font-size:13px}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0}
+.row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.av{width:40px;height:40px;border-radius:50%;flex:none;background:#d9d4ff center/cover;display:flex;align-items:center;justify-content:center;font-weight:700;color:#3b2fb5}
+.av.big{width:110px;height:110px;font-size:40px;margin:0 auto 10px}
+.msg{display:flex;gap:8px;margin:10px 0;align-items:flex-end}
+.msg.mine{justify-content:flex-end}
+.bubble{background:#fff;border-radius:16px 16px 16px 4px;padding:6px;width:72%;box-shadow:0 1px 2px #0000001f}
+.mine .bubble{background:#ded9ff;border-radius:16px 16px 4px 16px}
+.bubble img{width:100%;border-radius:12px;display:block}
+.bubble b{display:block;font-size:13px;color:#4f3fd8;padding:2px 4px}
+.bubble .foot{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 2px 0}
+#composer{background:#fff;border-top:1px solid #dedcee;padding:8px 12px}
+#composer .line{display:flex;gap:8px;align-items:center}
+#composer button{margin:0}
+#names{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#names label{background:#efedfb;border-radius:20px;padding:6px 12px;font-size:14px}
+nav{display:flex;background:#fff;border-top:1px solid #dedcee;padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;color:#77748f;border-radius:0;margin:0;font-size:13px}
+nav button.on{color:#4f3fd8;box-shadow:inset 0 3px #4f3fd8}
+#msg{position:fixed;left:50%;transform:translateX(-50%);bottom:140px;width:min(92%,480px);background:#1b1a2be8;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;z-index:5}
+#msg:empty{display:none}
+.banner{background:#fff3cd;border-radius:12px;padding:12px;font-size:14px;margin-bottom:10px;cursor:pointer}
+/* rang */
+:root{--g:linear-gradient(135deg,#1d4ed8,#2563eb 55%,#0ea5e9)}
+#app{background:linear-gradient(180deg,#eff6ff,#f0f9ff)}
+header{background:var(--g);box-shadow:0 2px 10px #2563eb55}
+header .who{display:flex;align-items:center;gap:10px}
+header .av{width:36px;height:36px;font-size:16px;border:2px solid #fff;cursor:pointer}
+button{background:var(--g)}
+button.alt{background:#fff;color:#1d4ed8;border:1px solid #93c5fd}
+button.red{background:#fee2e2;color:#b91c1c}
+.card{border-radius:20px;box-shadow:0 6px 20px #1d4ed81f}
+.av{background-color:#dbeafe;color:#1d4ed8}
+.av.big{border:4px solid #fff;box-shadow:0 0 0 4px #2563eb;cursor:pointer}
+.mine .bubble{background:linear-gradient(135deg,#dbeafe,#e0f2fe)}
+.bubble b{color:#1d4ed8}
+nav button{background:none}
+nav button.on{color:#1d4ed8;box-shadow:inset 0 3px #2563eb;background:#eff6ff}
+input:focus{outline:2px solid #2563eb;border-color:transparent}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<h1>Friend Span</h1>
-<p id="msg">Load ho raha hai...</p>
+<div id="app">
+<header><span class="who"><span id="headAv" class="av" hidden></span>Friend Span</span><button id="out" class="small alt" hidden>Logout</button></header>
+<main>
+  <section id="login" class="card" hidden>
+    <h2>Swagat hai 👋</h2>
+    <p class="muted">Apne dosto ke saath photo aur video original quality mein share karo.</p>
+    <input id="email" type="email" placeholder="Email">
+    <input id="pass" type="password" placeholder="Password (kam se kam 6)">
+    <button id="in">Login</button>
+    <button id="up" class="alt">Naya account</button>
+  </section>
 
-<section id="login" hidden>
-  <input id="email" type="email" placeholder="Email">
-  <input id="pass" type="password" placeholder="Password (kam se kam 6)">
-  <button id="in">Login</button>
-  <button id="up">Naya account</button>
-</section>
+  <section id="join" class="card" hidden>
+    <h2>Group join karo</h2>
+    <input id="name" placeholder="Aapka naam">
+    <input id="code" placeholder="Group key (code)">
+    <button id="joinBtn">Join</button>
+  </section>
 
-<section id="join" hidden>
-  <input id="name" placeholder="Aapka naam">
-  <input id="code" placeholder="Group code">
-  <button id="joinBtn">Group join karo</button>
-</section>
+  <section id="chat" hidden>
+    <div id="needSelfie" class="banner" hidden>📸 Selfie add karo, tabhi dosto ki photo mein aap pehchane jaoge. Yahan dabao.</div>
+    <p id="empty" class="muted" hidden>Abhi koi photo nahi hai.</p>
+    <div id="list"></div>
+  </section>
 
-<section id="face" hidden>
-  <p>Apni 3 saaf selfie chuno. Aapka face data group ke members ke phone par match karne ke liye use hoga.</p>
-  <input id="selfies" type="file" accept="image/*" multiple>
-</section>
+  <section id="profile" class="card" hidden>
+    <div id="myAv" class="av big"></div>
+    <input id="dp" type="file" accept="image/*" hidden>
+    <button id="pickDp" class="alt">📷 Profile photo badlo</button>
+    <input id="myName" maxlength="30" placeholder="Aapka naam">
+    <button id="saveName" class="alt">Naam save karo</button>
+    <p id="myEmail" class="muted" style="text-align:center"></p>
+    <p id="selfieState" class="muted" style="text-align:center"></p>
+    <p class="muted">2-3 saaf selfie ek saath chuno. Profile photo na lagayi ho to pehli selfie profile photo banegi. Face data dosto ke phone par pehchan ke liye use hota hai.</p>
+    <input id="selfies" type="file" accept="image/*" multiple hidden>
+    <button id="pickSelfie">Selfie add / badlo</button>
+  </section>
 
-<section id="admin" class="card" hidden>
-  <h3>Admin Dashboard</h3>
-  <p>Group code: <b id="curCode"></b></p>
-  <input id="newCode" placeholder="Naya group code">
-  <button id="setCode">Code badlo</button>
-  <p id="count"></p>
-  <div id="people"></div>
-</section>
+  <section id="admin" hidden>
+    <div class="card">
+      <h3>Admin Dashboard</h3>
+      <p class="muted">Group key</p>
+      <h2 id="curCode"></h2>
+      <button id="copy" class="alt">Link aur key copy karo</button>
+      <input id="newCode" placeholder="Naya group key (6+ akshar)">
+      <button id="setCode">Key badlo</button>
+    </div>
+    <div class="card"><h3 id="count"></h3><div id="people"></div></div>
+  </section>
+</main>
 
-<section id="home" hidden>
-  <button id="auto"></button>
-  <div id="names" class="card"></div>
-  <p id="hint"></p>
-  <input id="pick" type="file" accept="image/*,video/*" multiple>
-  <button id="reload">Refresh</button>
-  <div id="list"></div>
-</section>
+<div id="composer" hidden>
+  <div id="names" hidden></div>
+  <div class="line">
+    <button id="auto" class="small"></button>
+    <input id="pick" type="file" accept="image/*,video/*" multiple hidden>
+    <button id="sendBtn">＋ Photo / Video bhejo</button>
+  </div>
+</div>
+<nav id="nav" hidden>
+  <button data-tab="chat">💬 Chat</button>
+  <button data-tab="profile">👤 Profile</button>
+  <button data-tab="admin" id="adminTab" hidden>🛡️ Admin</button>
+</nav>
+</div>
+<div id="msg">Load ho raha hai...</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js"></script>
@@ -68,56 +142,121 @@ const KEY = 'sb_publishable_OEc2IKuAWSXxRODH1LNsaA_RUBM8QP2';
 // =====================================================================================================
 
 const $ = id => document.getElementById(id);
-const say = t => $('msg').textContent = t;
-const show = id => ['login','join','face','home'].forEach(s => $(s).hidden = s !== id);
-let db, me, members = [];
+let toast;
+const say = (t, keep) => {
+  $('msg').textContent = t; clearTimeout(toast);
+  if (t && !keep) toast = setTimeout(() => $('msg').textContent = '', 6000);
+};
+let email = '', db, me, members = [], mine, info, tab = 'chat', busy = false, modelsReady;
 let auto = true;
 try { auto = localStorage.getItem('auto') !== 'off'; } catch (e) {}
-
-function drawMode() {
-  $('auto').textContent = 'Automatic send: ' + (auto ? 'ON' : 'OFF');
-  $('auto').style.background = auto ? '#178a4c' : '#777';
-  $('hint').textContent = auto ? 'Photo/video chuno. Chehra pehchan kar apne aap bhej di jayegi.'
-    : 'Pehle upar naam tick karo, phir photo/video chuno.';
-  $('names').hidden = auto;
-}
-
-function drawNames() {
-  $('names').replaceChildren();
-  for (const m of members.filter(m => m.id !== me)) {
-    const label = document.createElement('label'), box = document.createElement('input');
-    box.type = 'checkbox'; box.value = m.id;
-    label.append(box, m.name); $('names').append(label);
-  }
-}
+const shown = new Map(), avatars = new Map();
 
 async function check(p) { const r = await p; if (r.error) throw r.error; return r.data; }
 const run = fn => async () => { try { await fn(); } catch (e) { say('Error: ' + e.message); alert('Error: ' + e.message); } };
 
-async function start() {
-  db = supabase.createClient(URL_, KEY);
-  // WebGL na chale to CPU par scan karo (dheema, par chalta hai)
+async function loadModels() {
   if (!(await faceapi.tf.setBackend('webgl'))) await faceapi.tf.setBackend('cpu');
   await faceapi.tf.ready();
   const M = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model';
   await Promise.all([faceapi.nets.ssdMobilenetv1, faceapi.nets.faceLandmark68Net, faceapi.nets.faceRecognitionNet]
     .map(n => n.loadFromUri(M)));
-  await route();
+}
+// scan se pehle models ka intezaar; login/chat turant khulta hai
+function models() {
+  if (!modelsReady) modelsReady = loadModels().catch(e => { modelsReady = null; throw e; });
+  return modelsReady;
 }
 
-async function admin() {
-  const { data } = await db.rpc('admin_info'); // admin na ho to null
-  $('admin').hidden = !data;
-  if (!data) return;
-  $('curCode').textContent = data.code;
-  $('count').textContent = 'Members: ' + data.members.length + ' / 8';
+async function start() {
+  db = supabase.createClient(URL_, KEY);
+  models().catch(() => say('Face scan load nahi hua, internet check karo'));
+  await route(true);
+  setInterval(() => { if (mine && tab === 'chat' && !busy && !document.hidden) list().catch(() => {}); }, 8000);
+}
+
+function paint(screen) {
+  for (const s of ['login','join','chat','profile','admin']) $(s).hidden = s !== screen;
+  $('composer').hidden = screen !== 'chat';
+  for (const b of $('nav').children) b.classList.toggle('on', b.dataset.tab === tab);
+}
+
+async function route(fresh) {
+  say('');
+  const { data: { session } } = await db.auth.getSession();
+  $('out').hidden = !session; $('nav').hidden = !session;
+  if (!session) { mine = null; drawHead(); return paint('login'); }
+  me = session.user.id;
+  email = session.user.email || '';
+  const a = await db.rpc('admin_info'); // admin na ho to null
+  info = a.data || null;
+  $('adminTab').hidden = !info;
+  if (fresh) tab = info ? 'admin' : 'chat'; // admin seedha dashboard par
+  members = await check(db.from('members').select());
+  mine = members.find(m => m.id === me);
+  drawHead();
+  await open_(tab);
+  if (mine) cleanup().catch(() => {});
+}
+
+async function open_(t) {
+  tab = t;
+  if (t === 'admin' && info) { paint('admin'); return drawAdmin(); }
+  if (!mine) return paint('join');
+  if (t === 'profile') { paint('profile'); return drawProfile(); }
+  tab = 'chat'; paint('chat'); drawMode(); drawNames();
+  $('needSelfie').hidden = mine.faces.length > 0;
+  await list(true);
+}
+
+async function avatarUrl(id) {
+  if (!avatars.has(id)) {
+    const r = await db.storage.from('photos').createSignedUrl(id + '/avatar.jpg', 86400);
+    avatars.set(id, r.data ? r.data.signedUrl : '');
+  }
+  return avatars.get(id);
+}
+function avatar(id, name, el) {
+  el = el || document.createElement('div');
+  el.classList.add('av'); el.textContent = (name || '?')[0].toUpperCase(); el.style.backgroundImage = '';
+  avatarUrl(id).then(u => { if (u) { el.style.backgroundImage = 'url("' + u + '")'; el.textContent = ''; } });
+  return el;
+}
+
+function drawHead() {
+  $('headAv').hidden = !mine;
+  if (mine) avatar(me, mine.name, $('headAv'));
+}
+// beech se square kaat kar 256px profile photo
+async function saveDp(c) {
+  const side = Math.min(c.width, c.height), sq = document.createElement('canvas');
+  sq.width = sq.height = 256;
+  sq.getContext('2d').drawImage(c, (c.width - side) / 2, (c.height - side) / 2, side, side, 0, 0, 256, 256);
+  const blob = await new Promise(r => sq.toBlob(r, 'image/jpeg', 0.85));
+  await check(db.storage.from('photos').upload(me + '/avatar.jpg', blob, { upsert: true }));
+  avatars.delete(me);
+}
+
+function drawProfile() {
+  avatar(me, mine.name, $('myAv'));
+  $('myName').value = mine.name;
+  $('myEmail').textContent = email;
+  $('selfieState').textContent = mine.faces.length ? 'Selfie ho gayi ✅' : 'Selfie abhi baaki hai';
+}
+
+function drawAdmin() {
+  $('curCode').textContent = info.code;
+  $('count').textContent = 'Members: ' + info.members.length + ' / 8';
   $('people').replaceChildren();
-  for (const m of data.members) {
-    const row = document.createElement('div'), t = document.createElement('p');
-    t.textContent = m.name + ' (' + m.email + ') · selfie ' + (m.selfie ? 'ho gayi' : 'baaki');
-    row.append(t);
+  for (const m of info.members) {
+    const row = document.createElement('div'); row.className = 'row';
+    const t = document.createElement('div'); t.className = 'grow';
+    const n = document.createElement('div'); n.textContent = m.name + (m.id === me ? ' (aap)' : '');
+    const s = document.createElement('div'); s.className = 'muted';
+    s.textContent = m.email + ' · selfie ' + (m.selfie ? '✅' : 'baaki');
+    t.append(n, s); row.append(avatar(m.id, m.name), t);
     if (m.id !== me) {
-      const b = document.createElement('button'); b.textContent = m.name + ' ko hatao';
+      const b = document.createElement('button'); b.className = 'small red'; b.textContent = 'Hatao';
       b.onclick = run(async () => {
         if (!confirm(m.name + ' ko group se hatana hai?')) return;
         await check(db.rpc('admin_remove', { member: m.id }));
@@ -129,21 +268,19 @@ async function admin() {
   }
 }
 
-async function route() {
-  say('');
-  const { data: { session } } = await db.auth.getSession();
-  if (!session) return show('login');
-  me = session.user.id;
-  await admin();
-  members = await check(db.from('members').select());
-  const mine = members.find(m => m.id === me);
-  if (!mine) return show('join');
-  if (!mine.faces.length) return show('face');
-  show('home');
-  drawMode();
-  drawNames();
-  await cleanup();
-  await list();
+function drawMode() {
+  $('auto').textContent = auto ? '⚡ Auto ON' : 'Auto OFF';
+  $('auto').style.background = auto ? '#178a4c' : '#8a879c';
+  $('names').hidden = auto;
+}
+function drawNames() {
+  const ticked = new Set([...$('names').querySelectorAll('input:checked')].map(b => b.value));
+  $('names').replaceChildren();
+  for (const m of members.filter(m => m.id !== me)) {
+    const label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.value = m.id; box.checked = ticked.has(m.id);
+    label.append(box, ' ' + m.name); $('names').append(label);
+  }
 }
 
 function canvasFrom(source, w, h, max) {
@@ -193,12 +330,12 @@ function match(descriptor) {
 
 async function send(file, useFace, chosen) {
   if (file.size > 50 * 1024 * 1024) throw new Error(file.name + ' 50 MB se badi hai');
-  say((useFace ? 'Chehra scan: ' : 'Taiyari: ') + file.name);
+  say((useFace ? 'Chehra scan: ' : 'Taiyari: ') + file.name, true);
   const fr = await frames(file);
   const found = new Set(useFace ? [] : chosen);
   if (useFace) for (const c of fr) for (const face of await scan(c)) { const id = match(face.descriptor); if (id) found.add(id); }
   found.delete(me);
-  say('Bhej rahe hain: ' + file.name);
+  say('Bhej rahe hain: ' + file.name, true);
   const base = me + '/' + crypto.randomUUID();
   const ext = (file.name.split('.').pop() || 'bin').replace(/[^a-z0-9]/gi, '');
   const path = base + '.' + ext, thumb = base + '_t.jpg';
@@ -212,24 +349,38 @@ async function send(file, useFace, chosen) {
   return file.name + ': ' + (names.length ? names.join(', ') + ' ko gayi' : (useFace ? 'koi dost nahi pehchana' : 'koi naam tick nahi tha') + ', sirf aapke paas');
 }
 
-async function list() {
+// sirf nayi photo jodi jati hai, taaki mobile data kam lage
+async function list(jump) {
   const rows = await check(db.from('files').select().order('created_at', { ascending: false }).limit(50));
+  const ids = new Set(rows.map(f => f.id));
+  for (const [id, el] of shown) if (!ids.has(id)) { el.remove(); shown.delete(id); }
+  if (rows.some(f => !members.find(m => m.id === f.sender))) members = await check(db.from('members').select());
   const store = db.storage.from('photos');
-  $('list').replaceChildren();
-  for (const f of rows) {
-    const card = document.createElement('div'); card.className = 'card';
-    const img = document.createElement('img');
+  let added = false;
+  for (const f of rows.reverse()) {
+    if (shown.has(f.id)) continue;
+    const own = f.sender === me, name = members.find(m => m.id === f.sender)?.name || '?';
+    const msg = document.createElement('div'); msg.className = 'msg' + (own ? ' mine' : '');
+    shown.set(f.id, msg);
+    const bubble = document.createElement('div'); bubble.className = 'bubble';
+    const who = document.createElement('b'); who.textContent = own ? 'Aap' : name;
+    const img = document.createElement('img'); img.alt = f.name;
     const t = await store.createSignedUrl(f.thumb, 3600);
     if (t.data) img.src = t.data.signedUrl;
-    const who = document.createElement('p');
-    who.textContent = (members.find(m => m.id === f.sender)?.name || '?') + ' · ' + f.name;
-    const b = document.createElement('button'); b.textContent = 'Original download';
+    const foot = document.createElement('div'); foot.className = 'foot';
+    const time = document.createElement('span'); time.className = 'muted';
+    time.textContent = new Date(f.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const b = document.createElement('button'); b.className = 'small'; b.textContent = '⬇ Original';
     b.onclick = run(async () => {
       const d = await check(store.createSignedUrl(f.path, 60, { download: f.name }));
       location.href = d.signedUrl;
     });
-    card.append(img, who, b); $('list').append(card);
+    foot.append(time, b); bubble.append(who, img, foot);
+    if (!own) msg.append(avatar(f.sender, name));
+    msg.append(bubble); $('list').append(msg); added = true;
   }
+  $('empty').hidden = shown.size > 0;
+  if (added || jump) setTimeout(() => document.querySelector('main').scrollTo(0, 1e9), 300);
 }
 
 // apni 7 din purani files hatao (jagah bachane ke liye)
@@ -242,49 +393,87 @@ async function cleanup() {
   }
 }
 
-$('in').onclick = run(async () => { say('Login ho raha hai...'); await check(db.auth.signInWithPassword({ email: $('email').value, password: $('pass').value })); await route(); });
+const reset = () => { shown.clear(); avatars.clear(); $('list').replaceChildren(); $('names').replaceChildren(); };
+$('in').onclick = run(async () => {
+  say('Login ho raha hai...');
+  await check(db.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value }));
+  reset(); await route(true);
+});
 $('up').onclick = run(async () => {
+  if (!$('email').value.trim() || $('pass').value.length < 6) return say('Pehle email aur 6+ akshar ka password likho');
   say('Account ban raha hai...');
   const d = await check(db.auth.signUp({ email: $('email').value.trim(), password: $('pass').value }));
-  await route();
-  if (!d.session) say('Account nahi khula. Supabase mein "Confirm email" OFF karo, phir naye email se try karo.');
+  reset(); await route(true);
+  if (!d.session) say('Account nahi khula. Supabase mein "Confirm email" OFF karo.');
 });
-$('joinBtn').onclick = run(async () => { await check(db.rpc('join_group', { group_code: $('code').value.trim(), my_name: $('name').value.trim() || 'Dost' })); await route(); });
-$('reload').onclick = run(route);
-$('setCode').onclick = run(async () => {
-  await check(db.rpc('admin_set_code', { new_code: $('newCode').value }));
-  $('newCode').value = '';
-  await admin();
-  say('Code badal gaya');
+$('out').onclick = run(async () => { await db.auth.signOut(); reset(); await route(true); });
+$('joinBtn').onclick = run(async () => {
+  await check(db.rpc('join_group', { group_code: $('code').value.trim(), my_name: $('name').value.trim() || 'Dost' }));
+  tab = 'chat'; await route();
 });
+for (const b of $('nav').children) b.onclick = run(async () => { say(''); await open_(b.dataset.tab); });
+$('needSelfie').onclick = run(() => open_('profile'));
+$('sendBtn').onclick = () => $('pick').click();
+$('pickSelfie').onclick = () => $('selfies').click();
 $('auto').onclick = () => {
   auto = !auto;
   try { localStorage.setItem('auto', auto ? 'on' : 'off'); } catch (e) {}
   drawMode();
+  say(auto ? 'Chehra pehchan kar apne aap bhejega' : 'Naam tick karo, phir photo bhejo');
 };
+$('setCode').onclick = run(async () => {
+  await check(db.rpc('admin_set_code', { new_code: $('newCode').value }));
+  $('newCode').value = ''; await route(); say('Key badal gayi');
+});
+$('copy').onclick = run(async () => {
+  await navigator.clipboard.writeText('Friend Span: ' + location.href + '\nGroup key: ' + info.code);
+  say('Copy ho gaya, dosto ko bhej do');
+});
+$('pickDp').onclick = () => $('dp').click();
+$('myAv').onclick = () => $('dp').click();
+$('headAv').onclick = run(() => open_('profile'));
+$('dp').onchange = run(async () => {
+  const file = $('dp').files[0]; if (!file) return;
+  say('Photo lag rahi hai...', true);
+  try { await saveDp((await frames(file))[0]); } finally { $('dp').value = ''; }
+  await route(); say('Profile photo lag gayi ✅');
+});
+$('saveName').onclick = run(async () => {
+  const name = $('myName').value.trim();
+  if (!name) return say('Naam likho');
+  await check(db.from('members').update({ name }).eq('id', me));
+  await route(); say('Naam save ho gaya ✅');
+});
 $('selfies').onchange = run(async () => {
-  const faces = [];
-  for (const file of $('selfies').files) {
-    say('Selfie scan ho rahi hai...');
-    const r = await scan((await frames(file))[0]);
-    if (r.length === 1) faces.push(Array.from(r[0].descriptor));
-  }
-  $('selfies').value = '';
+  const faces = []; let photo;
+  try {
+    say('Selfie scan ho rahi hai...', true);
+    await models();
+    for (const file of $('selfies').files) {
+      const c = (await frames(file))[0], r = await scan(c);
+      if (r.length === 1) { faces.push(Array.from(r[0].descriptor)); photo = photo || c; }
+    }
+  } finally { $('selfies').value = ''; }
   if (faces.length < 2) throw new Error('Kam se kam 2 selfie chahiye jisme sirf aapka chehra saaf dikhe');
   await check(db.from('members').update({ faces }).eq('id', me));
-  await route();
+  // apni lagayi profile photo ho to use na badlo
+  if (!(await avatarUrl(me))) await saveDp(photo);
+  await route(); say('Selfie save ho gayi ✅');
 });
 $('pick').onchange = run(async () => {
-  const done = [];
-  // bhejna shuru hote waqt jo setting hai wahi sab files par lagegi
+  const done = [], files = [...$('pick').files];
   const useFace = auto;
   const chosen = [...$('names').querySelectorAll('input:checked')].map(b => b.value);
-  members = await check(db.from('members').select());
-  for (const file of $('pick').files) {
-    try { done.push(await send(file, useFace, chosen)); } catch (e) { done.push(file.name + ': ' + e.message); }
-  }
   $('pick').value = '';
-  await list();
+  busy = true; $('sendBtn').disabled = true;
+  try {
+    if (useFace) { say('Face scan taiyar ho raha hai...', true); await models(); }
+    members = await check(db.from('members').select());
+    for (const file of files) {
+      try { done.push(await send(file, useFace, chosen)); } catch (e) { done.push(file.name + ': ' + e.message); }
+    }
+  } finally { busy = false; $('sendBtn').disabled = false; }
+  await list(true);
   say(done.join(' | '));
 });
 
