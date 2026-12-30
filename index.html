@@ -96,10 +96,17 @@ input:focus{outline:2px solid #2563eb;border-color:transparent}
     <input id="myName" maxlength="30" placeholder="Aapka naam">
     <button id="saveName" class="alt">Naam save karo</button>
     <p id="myEmail" class="muted" style="text-align:center"></p>
-    <p id="selfieState" class="muted" style="text-align:center"></p>
-    <p class="muted">2-3 saaf selfie ek saath chuno. Profile photo na lagayi ho to pehli selfie profile photo banegi. Face data dosto ke phone par pehchan ke liye use hota hai.</p>
+  </section>
+
+  <section id="selfieBox" class="card" hidden>
+    <h3>⚡ Automatic ke liye selfie</h3>
+    <p id="selfieState"></p>
+    <p class="muted">Saaf roshni mein, sirf aapka chehra. 2-3 selfie dene se pehchan behtar hoti hai. Face data dosto ke phone par pehchan ke liye use hota hai.</p>
+    <input id="camSelfie" type="file" accept="image/*" capture="user" hidden>
     <input id="selfies" type="file" accept="image/*" multiple hidden>
-    <button id="pickSelfie">Selfie add / badlo</button>
+    <button id="pickCam">🤳 Camera se selfie lo</button>
+    <button id="pickSelfie" class="alt">Gallery se selfie chuno</button>
+    <button id="delSelfie" class="red">Selfie data delete karo</button>
   </section>
 
   <section id="admin" hidden>
@@ -177,6 +184,7 @@ async function start() {
 
 function paint(screen) {
   for (const s of ['login','join','chat','profile','admin']) $(s).hidden = s !== screen;
+  $('selfieBox').hidden = screen !== 'profile';
   $('composer').hidden = screen !== 'chat';
   for (const b of $('nav').children) b.classList.toggle('on', b.dataset.tab === tab);
 }
@@ -241,12 +249,13 @@ function drawProfile() {
   avatar(me, mine.name, $('myAv'));
   $('myName').value = mine.name;
   $('myEmail').textContent = email;
-  $('selfieState').textContent = mine.faces.length ? 'Selfie ho gayi ✅' : 'Selfie abhi baaki hai';
+  $('delSelfie').hidden = !mine.faces.length;
+  $('selfieState').textContent = mine.faces.length ? mine.faces.length + ' selfie save hai ✅' : 'Selfie abhi baaki hai ❌';
 }
 
 function drawAdmin() {
   $('curCode').textContent = info.code;
-  $('count').textContent = 'Members: ' + info.members.length + ' / 8';
+  $('count').textContent = 'Members: ' + info.members.length + ' / 15';
   $('people').replaceChildren();
   for (const m of info.members) {
     const row = document.createElement('div'); row.className = 'row';
@@ -328,8 +337,30 @@ function match(descriptor) {
   return best;
 }
 
+// free server ek baar mein 50 MB tak leta hai, isliye badi file 45 MB ke tukdon mein
+const PART = 45 * 1024 * 1024;
+const partKeys = (path, n) => n > 1 ? Array.from({ length: n }, (_, i) => path + '.part' + i) : [path];
+
+async function download(f) {
+  const store = db.storage.from('photos');
+  if (!(f.parts > 1)) {
+    const d = await check(store.createSignedUrl(f.path, 60, { download: f.name }));
+    location.href = d.signedUrl;
+    return;
+  }
+  const blobs = [];
+  for (const [i, key] of partKeys(f.path, f.parts).entries()) {
+    say('Download ' + (i + 1) + '/' + f.parts + '...', true);
+    blobs.push(await check(store.download(key)));
+  }
+  const url = URL.createObjectURL(new Blob(blobs, { type: 'application/octet-stream' }));
+  const a = document.createElement('a'); a.href = url; a.download = f.name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  say('Download ho gaya');
+}
+
 async function send(file, useFace, chosen) {
-  if (file.size > 50 * 1024 * 1024) throw new Error(file.name + ' 50 MB se badi hai');
   say((useFace ? 'Chehra scan: ' : 'Taiyari: ') + file.name, true);
   const fr = await frames(file);
   const found = new Set(useFace ? [] : chosen);
@@ -342,16 +373,25 @@ async function send(file, useFace, chosen) {
   const small = canvasFrom(fr[0], fr[0].width, fr[0].height, 400);
   const blob = await new Promise(r => small.toBlob(r, 'image/jpeg', 0.7));
   const store = db.storage.from('photos');
-  await check(store.upload(path, file));
-  await check(store.upload(thumb, blob));
-  await check(db.from('files').insert({ path, thumb, name: file.name, recipients: [...found] }));
+  const parts = Math.max(1, Math.ceil(file.size / PART)), keys = partKeys(path, parts);
+  try {
+    for (let i = 0; i < parts; i++) {
+      if (parts > 1) say('Bhej rahe hain: ' + file.name + ' (' + (i + 1) + '/' + parts + ')', true);
+      await check(store.upload(keys[i], file.slice(i * PART, (i + 1) * PART), { contentType: file.type || 'application/octet-stream' }));
+    }
+    await check(store.upload(thumb, blob));
+    await check(db.from('files').insert({ path, thumb, parts, name: file.name, recipients: [...found] }));
+  } catch (e) {
+    await store.remove([...keys, thumb]); // adhoori file jagah na ghere
+    throw e;
+  }
   const names = members.filter(m => found.has(m.id)).map(m => m.name);
   return file.name + ': ' + (names.length ? names.join(', ') + ' ko gayi' : (useFace ? 'koi dost nahi pehchana' : 'koi naam tick nahi tha') + ', sirf aapke paas');
 }
 
 // sirf nayi photo jodi jati hai, taaki mobile data kam lage
 async function list(jump) {
-  const rows = await check(db.from('files').select().order('created_at', { ascending: false }).limit(50));
+  const rows = await check(db.from('files').select().order('created_at', { ascending: false }).limit(200));
   const ids = new Set(rows.map(f => f.id));
   for (const [id, el] of shown) if (!ids.has(id)) { el.remove(); shown.delete(id); }
   if (rows.some(f => !members.find(m => m.id === f.sender))) members = await check(db.from('members').select());
@@ -371,10 +411,7 @@ async function list(jump) {
     const time = document.createElement('span'); time.className = 'muted';
     time.textContent = new Date(f.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
     const b = document.createElement('button'); b.className = 'small'; b.textContent = '⬇ Original';
-    b.onclick = run(async () => {
-      const d = await check(store.createSignedUrl(f.path, 60, { download: f.name }));
-      location.href = d.signedUrl;
-    });
+    b.onclick = run(() => download(f));
     foot.append(time, b); bubble.append(who, img, foot);
     if (!own) msg.append(avatar(f.sender, name));
     msg.append(bubble); $('list').append(msg); added = true;
@@ -388,7 +425,7 @@ async function cleanup() {
   const limit = new Date(Date.now() - 7 * 864e5).toISOString();
   const old = await check(db.from('files').select().eq('sender', me).lt('created_at', limit));
   for (const f of old) {
-    await check(db.storage.from('photos').remove([f.path, f.thumb]));
+    await check(db.storage.from('photos').remove([...partKeys(f.path, f.parts), f.thumb]));
     await check(db.from('files').delete().eq('id', f.id));
   }
 }
@@ -444,21 +481,29 @@ $('saveName').onclick = run(async () => {
   await check(db.from('members').update({ name }).eq('id', me));
   await route(); say('Naam save ho gaya ✅');
 });
-$('selfies').onchange = run(async () => {
+// camera se ek-ek karke bhi jud sakti hai; aakhri 5 rakhi jati hain
+const addSelfies = input => run(async () => {
   const faces = []; let photo;
   try {
     say('Selfie scan ho rahi hai...', true);
     await models();
-    for (const file of $('selfies').files) {
+    for (const file of input.files) {
       const c = (await frames(file))[0], r = await scan(c);
       if (r.length === 1) { faces.push(Array.from(r[0].descriptor)); photo = photo || c; }
     }
-  } finally { $('selfies').value = ''; }
-  if (faces.length < 2) throw new Error('Kam se kam 2 selfie chahiye jisme sirf aapka chehra saaf dikhe');
-  await check(db.from('members').update({ faces }).eq('id', me));
-  // apni lagayi profile photo ho to use na badlo
+  } finally { input.value = ''; }
+  if (!faces.length) throw new Error('Aisi selfie chuno jisme sirf aapka chehra saaf dikhe');
+  await check(db.from('members').update({ faces: [...mine.faces, ...faces].slice(-5) }).eq('id', me));
   if (!(await avatarUrl(me))) await saveDp(photo);
   await route(); say('Selfie save ho gayi ✅');
+});
+$('selfies').onchange = addSelfies($('selfies'));
+$('camSelfie').onchange = addSelfies($('camSelfie'));
+$('pickCam').onclick = () => $('camSelfie').click();
+$('delSelfie').onclick = run(async () => {
+  if (!confirm('Selfie data delete karna hai? Phir automatic mein aap pehchane nahi jaoge.')) return;
+  await check(db.from('members').update({ faces: [] }).eq('id', me));
+  await route(); say('Selfie data delete ho gaya');
 });
 $('pick').onchange = run(async () => {
   const done = [], files = [...$('pick').files];
